@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginStart, loginSuccess, loginFailure } from '../store/slices/authSlice';
 import { RootState } from '../store/store';
+import { authApi } from '../api/authApi';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -23,21 +24,28 @@ export default function LoginPage() {
 
     dispatch(loginStart());
 
-    // Simulate API call
-    setTimeout(() => {
-      if (email && password.length >= 6) {
-        const user = {
-          id: '1',
-          name: email.split('@')[0],
-          email,
-          role: 'user',
-        };
-        dispatch(loginSuccess(user));
-        navigate('/');
-      } else {
-        dispatch(loginFailure('Invalid email or password'));
+    try {
+      const response = await authApi.login({ email, password });
+
+      if (!response.success || !response.token || !response.user) {
+        dispatch(loginFailure(response.message || 'Invalid email or password'));
+        return;
       }
-    }, 1000);
+
+      const normalizedUser = {
+        id: response.user.id || response.user.userId,
+        userId: response.user.userId || response.user.id,
+        name: response.user.name,
+        email: response.user.email,
+        role: response.user.role,
+        about: response.user.about,
+      };
+
+      dispatch(loginSuccess({ user: normalizedUser, token: response.token }));
+      navigate('/');
+    } catch (error) {
+      dispatch(loginFailure(error instanceof Error ? error.message : 'Invalid email or password'));
+    }
   };
 
   return (

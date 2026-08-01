@@ -4,6 +4,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { Mail, Lock, User, Eye, EyeOff, Loader2, AlertCircle } from 'lucide-react';
 import { signupStart, signupSuccess, signupFailure } from '../store/slices/authSlice';
 import { RootState } from '../store/store';
+import { authApi } from '../api/authApi';
 
 export default function SignupPage() {
   const [name, setName] = useState('');
@@ -54,17 +55,33 @@ export default function SignupPage() {
 
     dispatch(signupStart());
 
-    // Simulate API call
-    setTimeout(() => {
-      const user = {
-        id: Math.random().toString(),
+    try {
+      const response = await authApi.signup({
         name,
         email,
-        role: 'user',
+        password,
+        about: `${name} joined HotelRater`,
+      });
+
+      if (!response.success || !response.token || !response.user) {
+        dispatch(signupFailure(response.message || 'Unable to create account'));
+        return;
+      }
+
+      const normalizedUser = {
+        id: response.user.id || response.user.userId,
+        userId: response.user.userId || response.user.id,
+        name: response.user.name,
+        email: response.user.email,
+        role: response.user.role,
+        about: response.user.about,
       };
-      dispatch(signupSuccess(user));
+
+      dispatch(signupSuccess({ user: normalizedUser, token: response.token }));
       navigate('/');
-    }, 1000);
+    } catch (error) {
+      dispatch(signupFailure(error instanceof Error ? error.message : 'Unable to create account'));
+    }
   };
 
   return (
